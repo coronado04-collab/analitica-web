@@ -1,10 +1,14 @@
 import scrapy
 
+
+# a) Obtain the link to Web Analytics course by finding the corresponding href.
+
 class DataScienceSpider(scrapy.Spider):
     name = "datascience_bachelor_spider"
     start_urls = ["https://www.uc3m.es/bachelor-degree/data-science"]
+    domains = ["www.uc3m.es"]
 
-    #Inside spider
     def parse(self, response):
-        title=response.xpath('//*[contains(text(), "Year 1 - Semester 1")]/parent::*/table').getall()
-        print(title)
+        url=response.xpath('//span[contains(text(), "Web Analytics")]/parent::a/@href').getall()
+        print(url)
+
