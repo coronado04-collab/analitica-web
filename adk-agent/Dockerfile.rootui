@@ -1,0 +1,15 @@
+# Root-context Dockerfile alternative kept inside subfolder (copy/rename to repo root as Dockerfile before build)
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8080
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+# Copy agent code from monorepo relative path supplied at build time
+# (When using this file at repo root, replace the COPY source accordingly)
+COPY python/agents/data-science/data_science /app/data_science
+RUN pip install --no-cache-dir -r /app/data_science/requirements.txt && pip cache purge || true
+EXPOSE 8080
+# Launch only the root agent module (agent.py) so UI no muestra sub_packages (sub_agents, utils)
+CMD ["adk", "web", "--host", "0.0.0.0", "--port", "8080", "/app/data_science/agent.py"]
