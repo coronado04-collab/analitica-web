@@ -27,7 +27,7 @@ gcloud services enable aiplatform.googleapis.com bigquery.googleapis.com run.goo
 # Configura las variables de tu aplicación en el archivo .env
 # Solo necesitamos definir estas variables en la terminal para los comandos de gcloud (build/deploy):
 $env:GOOGLE_CLOUD_PROJECT      = "chromatic-hue-477018-u1"
-$env:GOOGLE_CLOUD_LOCATION     = "europe-west1"
+$env:GOOGLE_CLOUD_LOCATION     = "europe-southwest1"
 
 gcloud config set project $env:GOOGLE_CLOUD_PROJECT
 ```
@@ -59,7 +59,7 @@ Nota: llamar con el archivo `agent.py` limita la lista a un único agente raíz.
 
 ## 6. Repositorio de Artifact Registry (una vez)
 ```powershell
-gcloud artifacts repositories create agents --repository-format=DOCKER --location=europe-west1 --description="Agents images" || echo "ya existe"
+gcloud artifacts repositories create agents --repository-format=DOCKER --location=europe-southwest1 --description="Agents images" || echo "ya existe"
 ```
 
 ## 7. Dockerfile para UI en Cloud Run (layout /app/apps)
@@ -86,11 +86,14 @@ Al ejecutar `adk web` desde `/app/apps`, sólo aparece `data_science` (sus subca
 ## 8. Build (Cloud Build) + Push + Despliegue Cloud Run
 Si quieres construir desde la raíz del monorepo usando el Dockerfile de la subcarpeta:
 ```powershell
-gcloud builds submit agent-data-science `
-    --tag europe-west1-docker.pkg.dev/$env:GOOGLE_CLOUD_PROJECT/agents/data-science-ui:apps
+gcloud builds submit . `
+    --tag europe-southwest1-docker.pkg.dev/$env:GOOGLE_CLOUD_PROJECT/agents/data-science-ui:apps
+
+# Leer variables del .env para pasarlas a Cloud Run
+$envVars = (Get-Content .env | Where-Object { $_ -match '=' -and $_ -notmatch '^#' } | ForEach-Object { $_.Trim() }) -join ","
 
 gcloud run deploy data-science-ui `
-    --image europe-west1-docker.pkg.dev/$env:GOOGLE_CLOUD_PROJECT/agents/data-science-ui:apps `
+    --image europe-southwest1-docker.pkg.dev/$env:GOOGLE_CLOUD_PROJECT/agents/data-science-ui:apps `
     --region $env:GOOGLE_CLOUD_LOCATION `
     --platform managed `
     --allow-unauthenticated `
@@ -99,7 +102,7 @@ gcloud run deploy data-science-ui `
     --max-instances 10 `
     --command adk `
     --args "web,--host,0.0.0.0,--port,8080" `
-    --env-vars-file .env
+    --set-env-vars $envVars
 ```
 
 ### 9.1. Permisos de ejecución (Vertex AI y BigQuery)
@@ -146,13 +149,20 @@ Nota: si prefieres mínimo privilegio, en lugar de roles a nivel de proyecto, pu
 
 Si más tarde sólo cambias variables (no código) puedes redeplegar sin reconstruir (mantén los flags separados):
 ```powershell
-gcloud run deploy data-science-ui `
-    --image europe-west1-docker.pkg.dev/$env:GOOGLE_CLOUD_PROJECT/agents/data-science-ui:apps `
-    --region $env:GOOGLE_CLOUD_LOCATION `
-    --allow-unauthenticated `
-    --command adk `
-    --args "web,--host,0.0.0.0,--port,8080" `
-    --env-vars-file .env
+# Leer variables del .env para pasarlas a Cloud Run
+$envVars = (Get-Content .env | Where-Object { $_ -match '=' -and $_ -notmatch '^#' } | ForEach-Object { $_.Trim() }) -join ","
+
+gcloud run deploy data-science-ui-viviendas `
+  --image europe-southwest1-docker.pkg.dev/chromatic-hue-477018-u1/agents/data-science-ui-viviendas:apps `
+  --region europe-southwest1 `
+  --platform managed `
+  --allow-unauthenticated `
+  --memory 4Gi `
+  --timeout 900 `
+  --max-instances 10 `
+  --command adk `
+  --args "web,--host,0.0.0.0,--port,8080" `
+  --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=1,GOOGLE_CLOUD_PROJECT=chromatic-hue-477018-u1,GOOGLE_CLOUD_LOCATION=europe-southwest1,ROOT_AGENT_MODEL=gemini-2.5-flash,ANALYTICS_AGENT_MODEL=gemini-2.5-flash,BIGQUERY_AGENT_MODEL=gemini-2.5-flash,BASELINE_NL2SQL_MODEL=gemini-2.5-flash,CHASE_NL2SQL_MODEL=gemini-2.5-flash,BQML_AGENT_MODEL=gemini-2.5-flash,BQ_COMPUTE_PROJECT_ID=chromatic-hue-477018-u1,BQ_DATA_PROJECT_ID=chromatic-hue-477018-u1,BQ_DATASET_ID=housing_prices,NL2SQL_METHOD=BASELINE,CODE_INTERPRETER_EXTENSION_NAME=,BQML_RAG_CORPUS_NAME=,LOG_DATASET_ID=agente_adk_bigquery_datascience,LOG_TABLE_ID=conversations"
 ```
 Abre la URL; si ves caché de UI antigua, fuerza recarga (Ctrl+Shift+R).
 
@@ -177,7 +187,7 @@ pytest tests
 ## 13. Limpieza
 ```powershell
 gcloud run services delete data-science-ui --region $env:GOOGLE_CLOUD_LOCATION
-gcloud artifacts docker images delete europe-west1-docker.pkg.dev/$env:GOOGLE_CLOUD_PROJECT/agents/data-science-ui:latest --quiet
+gcloud artifacts docker images delete europe-southwest1-docker.pkg.dev/$env:GOOGLE_CLOUD_PROJECT/agents/data-science-ui:latest --quiet
 ```
 
 ## 14. Notas

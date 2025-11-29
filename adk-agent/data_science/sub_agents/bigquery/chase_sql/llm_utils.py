@@ -62,7 +62,7 @@ GEMINI_AVAILABLE_REGIONS = [
     "us-west4",
     "asia-northeast1",
     "asia-east1",
-    "europe-west1",
+    "europe-southwest1",
     "europe-west4",
     "asia-northeast3",
     "asia-south1",
