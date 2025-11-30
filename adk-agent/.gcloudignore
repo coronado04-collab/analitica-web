@@ -1,0 +1,19 @@
+# Reduce Cloud Build context size
+
+.venv/
+__pycache__/
+**/__pycache__/
+.git/
+.vscode/
+
+# Large unneeded docs
+data_science/utils/bqml-data/
+*.pdf
+
+# Not needed for runtime
+tests/
+eval/
+deployment/
+
+*.whl
+*.log
