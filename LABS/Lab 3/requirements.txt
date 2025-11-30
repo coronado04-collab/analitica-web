@@ -1,0 +1,7 @@
+networkx
+matplotlib
+numpy
+pandas
+python-louvain
+ipykernel
+scipy
