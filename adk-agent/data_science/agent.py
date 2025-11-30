@@ -30,13 +30,13 @@ from google.adk.agents import Agent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.tools import load_artifacts
 
-from .sub_agents import bqml_agent
-from .sub_agents.bigquery.tools import (
+from sub_agents import bqml_agent
+from sub_agents.bigquery.tools import (
     get_database_settings as get_bq_database_settings,
 )
-from .prompts import return_instructions_root
-from .tools import call_db_agent, call_ds_agent
-from .utils.logging_bq import log_event, get_or_create_session_id, log_conversation_summary
+from prompts import return_instructions_root
+from tools import call_db_agent, call_ds_agent
+from utils.logging_bq import log_event, get_or_create_session_id, log_conversation_summary
 
 date_today = date.today()
 
