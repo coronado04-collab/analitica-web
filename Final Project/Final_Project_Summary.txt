@@ -1,0 +1,120 @@
+================================================================================
+                    RESUMEN: Final_Project_Analysis.ipynb
+                    Análisis de Precios de Viviendas en Madrid
+================================================================================
+
+OBJETIVO DEL PROYECTO:
+Predecir precios de viviendas en Madrid usando Machine Learning (BigQuery ML)
+y encontrar "oportunidades" de inversión (propiedades infravaloradas).
+
+================================================================================
+1. CARGA DE DATOS Y EDA (Exploratory Data Analysis)
+================================================================================
+
+- Fuente: BigQuery (tabla housing_prices.housing_joined)
+- Dataset: ~18,480 propiedades de Idealista + TuPisos
+- Método: client.query() para ejecutar SQL y .to_dataframe() para convertir a Pandas
+
+Análisis realizado:
+  • Valores nulos (isnull().sum())
+  • Estadísticas descriptivas (describe())
+  • Distribución de precios (histograma con escala logarítmica)
+  • Relación Precio vs Tamaño (scatter plot)
+  • Mapa geoespacial de precios por coordenadas
+  • Matriz de correlación de variables numéricas
+  • Análisis por tipo de propiedad (boxplot)
+
+================================================================================
+2. MODELO DE MACHINE LEARNING (BigQuery ML)
+================================================================================
+
+Modelo: BOOSTED_TREE_REGRESSOR
+  - Algoritmo: Árboles de decisión con boosting (similar a XGBoost)
+  - Tipo: Regresión (predecir valor continuo: precio)
+  - Opción enable_global_explain=TRUE para obtener explicabilidad
+
+Variables de entrada (Features):
+  • size (m²)
+  • rooms, bathrooms
+  • propertyType (flat, penthouse, duplex, etc.)
+  • exterior, hasLift
+  • floor
+  • district, neighborhood, municipality
+  • latitude, longitude
+  • parkingSpace_hasParkingSpace
+
+Variable objetivo (Target): price
+
+Variables excluidas:
+  • priceByArea (evitar data leakage - se calcula a partir del precio)
+  • description, url (texto libre, no aportan valor directo)
+
+================================================================================
+3. EVALUACIÓN DEL MODELO
+================================================================================
+
+- ML.FEATURE_IMPORTANCE: Obtiene la importancia global de cada variable
+- Visualización: Gráfico de barras ordenado por peso de importancia
+- Permite entender qué características influyen más en el precio
+
+================================================================================
+4. DETECCIÓN DE OPORTUNIDADES
+================================================================================
+
+Definición de "Oportunidad":
+  Predicted_Price > List_Price
+  (El modelo cree que la casa vale MÁS de lo que piden)
+
+Función usada: ML.EXPLAIN_PREDICT
+  - Predice el precio
+  - Explica POR QUÉ da ese precio (atribuciones por feature)
+
+Métricas calculadas:
+  • potential_gain = predicted_price - price
+  • potential_gain_pct = (predicted_price - price) / price
+
+Visualizaciones:
+  • Scatter: Precio Real vs Precio Predicho (puntos sobre línea roja = oportunidades)
+  • Mapa interactivo Folium con las 500 mejores oportunidades
+  • Colores: Azul claro (menor ganancia) → Azul oscuro (mayor ganancia)
+
+================================================================================
+5. ANÁLISIS DE RESIDUOS Y EXPLICABILIDAD
+================================================================================
+
+Residual = Predicted - Actual
+  • Residual positivo → Oportunidad (modelo dice que vale más)
+  • Residual negativo → Sobrevalorado
+
+Gráfico de atribuciones por propiedad:
+  - Barras a la derecha (+): Features que aumentan valor (ej: distrito Salamanca)
+  - Barras a la izquierda (-): Features que reducen valor (ej: bajo sin ascensor)
+
+Esto permite VALIDAR si una oportunidad es real o si el modelo falla.
+
+================================================================================
+TECNOLOGÍAS UTILIZADAS
+================================================================================
+
+- Python: pandas, numpy, matplotlib, seaborn
+- Google Cloud: BigQuery, BigQuery ML
+- Visualización geoespacial: Folium
+- Método de autenticación: google-cloud-bigquery client
+
+================================================================================
+ARCHIVOS GENERADOS EN BIGQUERY
+================================================================================
+
+- Modelo: housing_prices.price_prediction_model
+- Predicciones: housing_prices.predictions_explained
+
+================================================================================
+CONCLUSIONES
+================================================================================
+
+1. El modelo identifica propiedades potencialmente infravaloradas
+2. Las variables más importantes suelen ser: size, district, latitude/longitude
+3. El mapa interactivo permite explorar oportunidades por zona geográfica
+4. La explicabilidad (SHAP-like) valida si las predicciones tienen sentido
+
+================================================================================
