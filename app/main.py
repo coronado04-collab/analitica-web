@@ -147,7 +147,7 @@ elif page == "Model Insights":
                 st.subheader("Feature Importance (Proxy)")
                 st.markdown("Key factors influencing the Opportunity Score.")
                 # Simple correlation for demo purposes as we don't have the model object here
-                corr = df_opp[['final_opportunity_score', 'price', 'size', 'distancia_centro', 'amenities_score']].corr()['final_opportunity_score'].sort_values(ascending=False)
+                corr = df_opp[['final_opportunity_score', 'price', 'size', 'distance_to_center', 'amenities_score']].corr()['final_opportunity_score'].sort_values(ascending=False)
                 fig_corr = px.bar(x=corr.index, y=corr.values, title="Correlation with Opportunity Score")
                 st.plotly_chart(fig_corr, use_container_width=True)
                 
