@@ -32,11 +32,13 @@ def render_model_insights(client, bq_available):
             query_eval = f"""
             SELECT 
                 mean_absolute_error, 
-                root_mean_squared_error, 
+                mean_squared_error, 
                 r2_score
             FROM ML.EVALUATE(MODEL `chromatic-hue-477018-u1.housing_prices.{model_id}`)
             """
             df_eval = client.query(query_eval).to_dataframe()
+            # Calculate RMSE from mean_squared_error
+            df_eval['root_mean_squared_error'] = df_eval['mean_squared_error'] ** 0.5
             df_eval['Model'] = model_name
             eval_results.append(df_eval)
             

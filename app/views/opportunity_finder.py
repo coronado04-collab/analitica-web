@@ -13,19 +13,17 @@ def render_opportunity_finder(client, bq_available):
         st.markdown("### Explore the best investment opportunities in Madrid")
     
     if bq_available:
-        # Load Opportunities (Winners)
+        # Load ALL Opportunities (Winners)
         query_opp = """
         SELECT * FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
         ORDER BY final_opportunity_score DESC
-        LIMIT 500
         """
         
-        # Load Market Context (Regular properties)
+        # Load ALL Market Context (Regular properties) - FULL DATASET
         query_market = """
         SELECT price, size, latitude, longitude, district, neighborhood, propertyType, priceByArea
         FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
         WHERE latitude IS NOT NULL AND longitude IS NOT NULL
-        LIMIT 500
         """
         
         try:
@@ -33,13 +31,15 @@ def render_opportunity_finder(client, bq_available):
             df_market = client.query(query_market).to_dataframe()
             
             # Filters
-            col1, col2, col3 = st.columns(3)
+            col1, col2, col3, col4 = st.columns(4)
             with col1:
                 min_score = st.slider("Min Opportunity Score (Winners)", 0, 100, 50)
             with col2:
                 max_price = st.number_input("Max Price (€)", value=500000, step=10000)
             with col3:
                 district_filter = st.multiselect("Filter by District", df_opp['district'].unique())
+            with col4:
+                show_market = st.checkbox("Show All Market Properties", value=True)
             
             # Apply filters to Opportunities
             filtered_opp = df_opp[
@@ -54,7 +54,7 @@ def render_opportunity_finder(client, bq_available):
             if district_filter:
                 filtered_market = filtered_market[filtered_market['district'].isin(district_filter)]
             
-            st.markdown(f"### Found {len(filtered_opp)} Opportunities (and {len(filtered_market)} market properties)")
+            st.markdown(f"### Found {len(filtered_opp)} Opportunities | {len(filtered_market)} Market Properties")
             
             # Map
             st.subheader("Interactive Map")
@@ -68,17 +68,19 @@ def render_opportunity_finder(client, bq_available):
                 
             m = folium.Map(location=[center_lat, center_lon], zoom_start=12)
             
-            # Add Market Properties (Blue dots)
-            for idx, row in filtered_market.iterrows():
-                folium.CircleMarker(
-                    location=[row['latitude'], row['longitude']],
-                    radius=3,
-                    color='blue',
-                    fill=True,
-                    fill_opacity=0.4,
-                    popup=f"Market Property<br>{row['price']}€",
-                    tooltip="Market Property"
-                ).add_to(m)
+            # Add Market Properties (Blue dots) - ONLY IF CHECKBOX IS ENABLED
+            if show_market:
+                st.info(f"Rendering {len(filtered_market)} market properties on the map...")
+                for idx, row in filtered_market.iterrows():
+                    folium.CircleMarker(
+                        location=[row['latitude'], row['longitude']],
+                        radius=3,
+                        color='blue',
+                        fill=True,
+                        fill_opacity=0.3,
+                        popup=f"Market Property<br>{row['price']:,.0f}€",
+                        tooltip="Market Property"
+                    ).add_to(m)
             
             # Add Opportunities (Winners)
             for idx, row in filtered_opp.iterrows():
@@ -92,16 +94,34 @@ def render_opportunity_finder(client, bq_available):
                 
                 # Detailed Popup HTML
                 popup_html = f"""
-                <div style="font-family: Arial, sans-serif; width: 280px;">
+                <div style="font-family: Arial, sans-serif; width: 320px;">
                     <h4 style="margin-bottom: 5px; color: #2c3e50;">{score_emoji} {row['propertyType']}</h4>
-                    <p style="color: #27ae60; font-weight: bold; margin: 5px 0;">Score: {score:.1f}/100</p>
-                    <hr>
-                    <b>Price:</b> {row['price']:,.0f} €<br>
-                    <b>Predicted:</b> {row['predicted_price']:,.0f} €<br>
-                    <b>Gain:</b> +{row['model_gain_pct']:.1f}%<br>
-                    <hr>
-                    <b>Size:</b> {row['size']} m² | <b>Rooms:</b> {row['rooms']}<br>
-                    <b>District:</b> {row['district']}
+                    <p style="color: #27ae60; font-weight: bold; font-size: 14px; margin: 5px 0;">
+                        Opportunity Score: {score:.1f}/100
+                    </p>
+                    <hr style="margin: 5px 0;">
+                    <table style="width: 100%; font-size: 12px;">
+                        <tr><td><b>💰 List Price:</b></td><td>{row['price']:,.0f} €</td></tr>
+                        <tr><td><b>🤖 Predicted Price:</b></td><td>{row['predicted_price']:,.0f} €</td></tr>
+                        <tr style="color: #27ae60;"><td><b>📈 Potential Gain:</b></td><td><b>+{row['model_gain']:,.0f} € ({row['model_gain_pct']:+.1f}%)</b></td></tr>
+                    </table>
+                    <hr style="margin: 5px 0;">
+                    <table style="width: 100%; font-size: 12px;">
+                        <tr><td><b>📏 Size:</b></td><td>{row['size']} m²</td></tr>
+                        <tr><td><b>🛏️ Rooms:</b></td><td>{row['rooms']}</td></tr>
+                        <tr><td><b>🛁 Bathrooms:</b></td><td>{row['bathrooms']}</td></tr>
+                        <tr><td><b>🏢 Floor:</b></td><td>{row['floor']}</td></tr>
+                        <tr><td><b>🛗 Lift:</b></td><td>{'Yes' if row['hasLift'] else 'No'}</td></tr>
+                        <tr><td><b>🌳 Exterior:</b></td><td>{'Yes' if row['exterior'] else 'No'}</td></tr>
+                    </table>
+                    <hr style="margin: 5px 0;">
+                    <p style="font-size: 11px; color: #7f8c8d;">
+                        <b>District:</b> {row['district']}<br>
+                        <b>Neighborhood:</b> {row['neighborhood']}<br>
+                        <b>Market Price/sqm:</b> {row['avg_price_per_sqm_neighborhood']:,.0f}€ | 
+                        <b>This property:</b> {row['priceByArea']:,.0f}€ 
+                        ({row['below_market_pct']:+.1f}% vs market)
+                    </p>
                 </div>
                 """
                 
@@ -109,12 +129,12 @@ def render_opportunity_finder(client, bq_available):
                 
                 folium.Marker(
                     [row['latitude'], row['longitude']],
-                    popup=folium.Popup(popup_html, max_width=300),
+                    popup=folium.Popup(popup_html, max_width=350),
                     icon=folium.Icon(color=color, icon="star", prefix='fa'),
                     tooltip=f"Opportunity: {score:.1f}"
                 ).add_to(m)
             
-            st_folium(m, width=None, height=500)
+            st_folium(m, width=None, height=600)
             
             # Table
             st.subheader("Detailed List (Opportunities)")

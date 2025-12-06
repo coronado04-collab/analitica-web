@@ -25,4 +25,4 @@ def render_ai_assistant():
     </div>
     """, unsafe_allow_html=True)
     
-    st.image("https://cdn.dribbble.com/users/722835/screenshots/4082720/bot_icon.gif", width=300)
+    st.image("source/scheweps.png", width=300, caption="AI Data Analysis Assistant")
