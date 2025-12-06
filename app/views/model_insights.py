@@ -11,6 +11,83 @@ def render_model_insights(client, bq_available):
         st.warning("BigQuery connection not available.")
         return
 
+    # --- 0. Model Comparison ---
+    st.subheader("0. Model Performance Comparison")
+    st.markdown("Comparing different algorithms to select the best model.")
+    
+    # We evaluate the 3 main models
+    models = {
+        "Linear Regression": "linear_reg_price_model",
+        "DNN (Deep Neural Network)": "dnn_reg_price_model",
+        "Boosted Tree (Final)": "boosted_tree_price_model_v2"
+    }
+    
+    eval_results = []
+    
+    # Create a placeholder for the chart
+    chart_placeholder = st.empty()
+    
+    try:
+        for model_name, model_id in models.items():
+            query_eval = f"""
+            SELECT 
+                mean_absolute_error, 
+                root_mean_squared_error, 
+                r2_score
+            FROM ML.EVALUATE(MODEL `chromatic-hue-477018-u1.housing_prices.{model_id}`)
+            """
+            df_eval = client.query(query_eval).to_dataframe()
+            df_eval['Model'] = model_name
+            eval_results.append(df_eval)
+            
+        if eval_results:
+            df_comparison = pd.concat(eval_results)
+            
+            # Plot Comparison
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                fig_mae = px.bar(df_comparison, x='Model', y='mean_absolute_error', 
+                                 title="MAE (Lower is better)", color='Model')
+                st.plotly_chart(fig_mae, use_container_width=True)
+                
+            with col2:
+                fig_rmse = px.bar(df_comparison, x='Model', y='root_mean_squared_error', 
+                                  title="RMSE (Lower is better)", color='Model')
+                st.plotly_chart(fig_rmse, use_container_width=True)
+                
+            with col3:
+                fig_r2 = px.bar(df_comparison, x='Model', y='r2_score', 
+                                title="R² Score (Higher is better)", color='Model')
+                st.plotly_chart(fig_r2, use_container_width=True)
+                
+            st.success("✅ **Boosted Tree** was selected as the final model due to superior performance.")
+            
+    except Exception as e:
+        st.warning(f"Could not load model evaluation metrics: {e}")
+
+    # --- 0.5 Data Distribution ---
+    st.subheader("Data Distribution (Training Context)")
+    
+    query_dist = """
+    SELECT price, size 
+    FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+    WHERE price IS NOT NULL AND size > 0
+    LIMIT 5000
+    """
+    try:
+        df_dist = client.query(query_dist).to_dataframe()
+        col1, col2 = st.columns(2)
+        with col1:
+            fig_price = px.histogram(df_dist, x='price', nbins=50, title="Price Distribution (Linear)", color_discrete_sequence=['green'])
+            st.plotly_chart(fig_price, use_container_width=True)
+        with col2:
+            fig_size = px.histogram(df_dist, x='size', nbins=50, title="Size Distribution (m²)", color_discrete_sequence=['orange'])
+            fig_size.update_xaxes(range=[0, 500])
+            st.plotly_chart(fig_size, use_container_width=True)
+    except Exception as e:
+        st.error(f"Error loading distribution data: {e}")
+
     # --- 1. Feature Importance ---
     st.subheader("1. Global Feature Importance")
     st.markdown("Which variables have the most weight in the model's decisions?")

@@ -1,30 +1,23 @@
 import streamlit as st
 import plotly.express as px
+import pandas as pd
 
 def render_market_analysis(client, bq_available):
     st.title("📊 Market Analysis")
     
     if bq_available:
-        # Load historical data
-        query = """
+        # --- 1. Historical Trends ---
+        st.subheader("1. Historical Price Trends (INE)")
+        query_hist = """
         SELECT * FROM `chromatic-hue-477018-u1.housing_prices.housing_prices_historical`
         """
         try:
-            df_hist = client.query(query).to_dataframe()
-            
-            st.subheader("Historical Price Trends")
+            df_hist = client.query(query_hist).to_dataframe()
             
             # Transform wide format to long format for Plotly
-            # Columns are like: district, precio_m2_2007, precio_m2_2008, ...
-            
-            # Identify year columns
             year_cols = [col for col in df_hist.columns if 'precio_m2_' in col]
-            
-            # Melt the dataframe
             df_long = df_hist.melt(id_vars=['district'], value_vars=year_cols, 
                                    var_name='Year_Col', value_name='Price_m2')
-            
-            # Extract year from column name
             df_long['Year'] = df_long['Year_Col'].str.extract(r'(\d{4})').astype(int)
             df_long = df_long.sort_values('Year')
             
@@ -35,12 +28,91 @@ def render_market_analysis(client, bq_available):
                 fig = px.line(df_filtered, x='Year', y='Price_m2', color='district', title="Price per m² Evolution (2007-2024)")
                 st.plotly_chart(fig, use_container_width=True)
                 
-                # Add the Schweppes building image below the chart
                 st.image("source/scheweps.png", width=200, caption="Madrid Iconic Architecture")
             else:
                 st.warning("Please select at least one district.")
                 
         except Exception as e:
-            st.error(f"Error loading data: {e}")
+            st.error(f"Error loading historical data: {e}")
+
+        # --- 2. Current Market Distribution ---
+        st.markdown("---")
+        st.subheader("2. Current Market Distribution")
+        
+        # Load a sample of current data for distributions
+        query_dist = """
+        SELECT price, size, district, neighborhood, priceByArea 
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        WHERE price IS NOT NULL AND size > 0
+        LIMIT 5000
+        """
+        try:
+            df_dist = client.query(query_dist).to_dataframe()
+            
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                # Price Distribution
+                fig_price = px.histogram(df_dist, x='price', nbins=50, title="Price Distribution (Linear)",
+                                         color_discrete_sequence=['green'])
+                st.plotly_chart(fig_price, use_container_width=True)
+                
+            with col2:
+                # Size Distribution
+                fig_size = px.histogram(df_dist, x='size', nbins=50, title="Size Distribution (m²)",
+                                        color_discrete_sequence=['orange'])
+                fig_size.update_xaxes(range=[0, 500]) # Limit to avoid outliers
+                st.plotly_chart(fig_size, use_container_width=True)
+            
+            # Price vs Size
+            st.subheader("Price vs Size Correlation")
+            fig_scatter = px.scatter(df_dist, x='size', y='price', color='district', opacity=0.5,
+                                     title="Price vs Size (Log Scale)", log_x=True, log_y=True)
+            st.plotly_chart(fig_scatter, use_container_width=True)
+            
+        except Exception as e:
+            st.error(f"Error loading distribution data: {e}")
+
+        # --- 3. Neighborhood Analysis ---
+        st.markdown("---")
+        st.subheader("3. Neighborhood Analysis")
+        
+        query_neigh = """
+        SELECT 
+            neighborhood, 
+            district,
+            AVG(priceByArea) as avg_price_sqm,
+            COUNT(*) as count
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        GROUP BY neighborhood, district
+        HAVING count > 10
+        ORDER BY avg_price_sqm DESC
+        """
+        try:
+            df_neigh = client.query(query_neigh).to_dataframe()
+            
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                # Top 15 Expensive
+                top_exp = df_neigh.head(15)
+                fig_exp = px.bar(top_exp, x='avg_price_sqm', y='neighborhood', orientation='h',
+                                 title="Top 15 Most Expensive Neighborhoods (€/m²)",
+                                 color='avg_price_sqm', color_continuous_scale='Reds')
+                fig_exp.update_layout(yaxis={'categoryorder':'total ascending'})
+                st.plotly_chart(fig_exp, use_container_width=True)
+                
+            with col2:
+                # Top 15 Affordable
+                top_cheap = df_neigh.tail(15)
+                fig_cheap = px.bar(top_cheap, x='avg_price_sqm', y='neighborhood', orientation='h',
+                                   title="Top 15 Most Affordable Neighborhoods (€/m²)",
+                                   color='avg_price_sqm', color_continuous_scale='Greens_r')
+                fig_cheap.update_layout(yaxis={'categoryorder':'total descending'})
+                st.plotly_chart(fig_cheap, use_container_width=True)
+                
+        except Exception as e:
+            st.error(f"Error loading neighborhood data: {e}")
+
     else:
         st.warning("BigQuery connection not available.")
