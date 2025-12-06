@@ -96,7 +96,7 @@ def render_model_insights(client, bq_available):
             AVG(CASE WHEN hasLift = FALSE THEN priceByArea END) as avg_price_without,
             COUNT(CASE WHEN hasLift = TRUE THEN 1 END) as count_with,
             COUNT(CASE WHEN hasLift = FALSE THEN 1 END) as count_without
-        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
         WHERE priceByArea IS NOT NULL
         
         UNION ALL
@@ -107,7 +107,7 @@ def render_model_insights(client, bq_available):
             AVG(CASE WHEN hasAire = FALSE THEN priceByArea END) as avg_price_without,
             COUNT(CASE WHEN hasAire = TRUE THEN 1 END) as count_with,
             COUNT(CASE WHEN hasAire = FALSE THEN 1 END) as count_without
-        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
         WHERE priceByArea IS NOT NULL
         
         UNION ALL
@@ -118,7 +118,7 @@ def render_model_insights(client, bq_available):
             AVG(CASE WHEN hasPiscina = FALSE THEN priceByArea END) as avg_price_without,
             COUNT(CASE WHEN hasPiscina = TRUE THEN 1 END) as count_with,
             COUNT(CASE WHEN hasPiscina = FALSE THEN 1 END) as count_without
-        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
         WHERE priceByArea IS NOT NULL
         
         UNION ALL
@@ -129,7 +129,7 @@ def render_model_insights(client, bq_available):
             AVG(CASE WHEN hasCalefaccion = FALSE THEN priceByArea END) as avg_price_without,
             COUNT(CASE WHEN hasCalefaccion = TRUE THEN 1 END) as count_with,
             COUNT(CASE WHEN hasCalefaccion = FALSE THEN 1 END) as count_without
-        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
         WHERE priceByArea IS NOT NULL
         
         UNION ALL
@@ -140,7 +140,7 @@ def render_model_insights(client, bq_available):
             AVG(CASE WHEN exterior = FALSE THEN priceByArea END) as avg_price_without,
             COUNT(CASE WHEN exterior = TRUE THEN 1 END) as count_with,
             COUNT(CASE WHEN exterior = FALSE THEN 1 END) as count_without
-        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
         WHERE priceByArea IS NOT NULL
     )
     SELECT 
@@ -338,7 +338,11 @@ def render_model_insights(client, bq_available):
     SELECT *
     FROM ML.EXPLAIN_PREDICT(
         MODEL `chromatic-hue-477018-u1.housing_prices.boosted_tree_price_model_v2`,
-        (SELECT * FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
+        (SELECT 
+            price, size, rooms, bathrooms, propertyType, exterior, hasLift, floor,
+            district, neighborhood, latitude, longitude,
+            final_opportunity_score, predicted_price, model_gain, model_gain_pct
+         FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
          ORDER BY final_opportunity_score DESC
          LIMIT 4)
     )
