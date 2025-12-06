@@ -339,12 +339,23 @@ def render_model_insights(client, bq_available):
     FROM ML.EXPLAIN_PREDICT(
         MODEL `chromatic-hue-477018-u1.housing_prices.boosted_tree_price_model_v2`,
         (SELECT 
-            price, size, rooms, bathrooms, propertyType, exterior, hasLift, floor,
-            district, neighborhood, latitude, longitude,
-            final_opportunity_score, predicted_price, model_gain, model_gain_pct
-         FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
-         ORDER BY final_opportunity_score DESC
-         LIMIT 4)
+            t1.price, t1.size, t1.rooms, t1.bathrooms, t1.propertyType, 
+            t1.exterior, t1.hasLift, t1.floor, t1.district, t1.neighborhood, 
+            t1.municipality, t1.latitude, t1.longitude, t1.parkingSpace_hasParkingSpace,
+            t2.final_opportunity_score, t2.predicted_price, t2.model_gain, t2.model_gain_pct
+         FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista` t1
+         INNER JOIN (
+             SELECT price, size, latitude, longitude, 
+                    final_opportunity_score, predicted_price, model_gain, model_gain_pct
+             FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
+             ORDER BY final_opportunity_score DESC
+             LIMIT 4
+         ) t2
+         ON t1.price = t2.price 
+         AND t1.size = t2.size 
+         AND t1.latitude = t2.latitude 
+         AND t1.longitude = t2.longitude
+        )
     )
     """
     
