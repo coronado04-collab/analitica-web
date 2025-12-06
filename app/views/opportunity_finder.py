@@ -31,7 +31,7 @@ def render_opportunity_finder(client, bq_available):
             df_market = client.query(query_market).to_dataframe()
             
             # Filters
-            col1, col2, col3, col4 = st.columns(4)
+            col1, col2, col3, col4, col5 = st.columns(5)
             with col1:
                 min_score = st.slider("Min Opportunity Score (Winners)", 0, 100, 50)
             with col2:
@@ -39,7 +39,9 @@ def render_opportunity_finder(client, bq_available):
             with col3:
                 district_filter = st.multiselect("Filter by District", df_opp['district'].unique())
             with col4:
-                show_market = st.checkbox("Show All Market Properties", value=True)
+                show_market = st.checkbox("Show Market Properties", value=False)
+            with col5:
+                max_market_points = st.slider("Market Points to Show", 0, min(len(df_market), 5000), 200, step=100, disabled=not show_market)
             
             # Apply filters to Opportunities
             filtered_opp = df_opp[
@@ -69,9 +71,11 @@ def render_opportunity_finder(client, bq_available):
             m = folium.Map(location=[center_lat, center_lon], zoom_start=12)
             
             # Add Market Properties (Blue dots) - ONLY IF CHECKBOX IS ENABLED
-            if show_market:
-                st.info(f"Rendering {len(filtered_market)} market properties on the map...")
-                for idx, row in filtered_market.iterrows():
+            if show_market and max_market_points > 0:
+                # Sample the filtered market data
+                market_sample = filtered_market.sample(n=min(max_market_points, len(filtered_market)), random_state=42)
+                st.info(f"Rendering {len(market_sample)} market properties (out of {len(filtered_market)} total)...")
+                for idx, row in market_sample.iterrows():
                     folium.CircleMarker(
                         location=[row['latitude'], row['longitude']],
                         radius=3,

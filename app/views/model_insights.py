@@ -11,68 +11,11 @@ def render_model_insights(client, bq_available):
         st.warning("BigQuery connection not available.")
         return
 
-    # --- 0. Model Comparison ---
-    st.subheader("0. Model Performance Comparison")
-    st.markdown("Comparing different algorithms to select the best model.")
-    
-    # We evaluate the 3 main models
-    models = {
-        "Linear Regression": "linear_reg_price_model",
-        "DNN (Deep Neural Network)": "dnn_reg_price_model",
-        "Boosted Tree (Final)": "boosted_tree_price_model_v2"
-    }
-    
-    eval_results = []
-    
-    # Create a placeholder for the chart
-    chart_placeholder = st.empty()
-    
-    try:
-        for model_name, model_id in models.items():
-            query_eval = f"""
-            SELECT 
-                mean_absolute_error, 
-                mean_squared_error, 
-                r2_score
-            FROM ML.EVALUATE(MODEL `chromatic-hue-477018-u1.housing_prices.{model_id}`)
-            """
-            df_eval = client.query(query_eval).to_dataframe()
-            # Calculate RMSE from mean_squared_error
-            df_eval['root_mean_squared_error'] = df_eval['mean_squared_error'] ** 0.5
-            df_eval['Model'] = model_name
-            eval_results.append(df_eval)
-            
-        if eval_results:
-            df_comparison = pd.concat(eval_results)
-            
-            # Plot Comparison
-            col1, col2, col3 = st.columns(3)
-            
-            with col1:
-                fig_mae = px.bar(df_comparison, x='Model', y='mean_absolute_error', 
-                                 title="MAE (Lower is better)", color='Model')
-                st.plotly_chart(fig_mae, use_container_width=True)
-                
-            with col2:
-                fig_rmse = px.bar(df_comparison, x='Model', y='root_mean_squared_error', 
-                                  title="RMSE (Lower is better)", color='Model')
-                st.plotly_chart(fig_rmse, use_container_width=True)
-                
-            with col3:
-                fig_r2 = px.bar(df_comparison, x='Model', y='r2_score', 
-                                title="R² Score (Higher is better)", color='Model')
-                st.plotly_chart(fig_r2, use_container_width=True)
-                
-            st.success("✅ **Boosted Tree** was selected as the final model due to superior performance.")
-            
-    except Exception as e:
-        st.warning(f"Could not load model evaluation metrics: {e}")
-
     # --- 0.5 Data Distribution ---
     st.subheader("Data Distribution (Training Context)")
     
     query_dist = """
-    SELECT price, size 
+    SELECT price, size, district
     FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
     WHERE price IS NOT NULL AND size > 0
     LIMIT 5000
@@ -87,6 +30,12 @@ def render_model_insights(client, bq_available):
             fig_size = px.histogram(df_dist, x='size', nbins=50, title="Size Distribution (m²)", color_discrete_sequence=['orange'])
             fig_size.update_xaxes(range=[0, 500])
             st.plotly_chart(fig_size, use_container_width=True)
+        
+        # Price vs Size Scatter
+        st.subheader("Price vs Size Correlation")
+        fig_scatter = px.scatter(df_dist, x='size', y='price', color='district', opacity=0.5,
+                                 title="Price vs Size (Log Scale)", log_x=True, log_y=True)
+        st.plotly_chart(fig_scatter, use_container_width=True)
     except Exception as e:
         st.error(f"Error loading distribution data: {e}")
 
@@ -134,8 +83,188 @@ def render_model_insights(client, bq_available):
         except:
             pass
 
-    # --- 2. Residual Analysis ---
-    st.subheader("2. Residual Analysis")
+    # --- 2. Impact of Boolean Features on Price per sqm ---
+    st.markdown("---")
+    st.subheader("2. Impact of Boolean Features on Price per sqm")
+    st.markdown("How do amenities like elevator, air conditioning, etc. influence the price per square meter?")
+    
+    query_boolean = """
+    WITH boolean_features AS (
+        SELECT 
+            'hasLift' as feature,
+            AVG(CASE WHEN hasLift = TRUE THEN priceByArea END) as avg_price_with,
+            AVG(CASE WHEN hasLift = FALSE THEN priceByArea END) as avg_price_without,
+            COUNT(CASE WHEN hasLift = TRUE THEN 1 END) as count_with,
+            COUNT(CASE WHEN hasLift = FALSE THEN 1 END) as count_without
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        WHERE priceByArea IS NOT NULL
+        
+        UNION ALL
+        
+        SELECT 
+            'hasAire' as feature,
+            AVG(CASE WHEN hasAire = TRUE THEN priceByArea END) as avg_price_with,
+            AVG(CASE WHEN hasAire = FALSE THEN priceByArea END) as avg_price_without,
+            COUNT(CASE WHEN hasAire = TRUE THEN 1 END) as count_with,
+            COUNT(CASE WHEN hasAire = FALSE THEN 1 END) as count_without
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        WHERE priceByArea IS NOT NULL
+        
+        UNION ALL
+        
+        SELECT 
+            'hasPiscina' as feature,
+            AVG(CASE WHEN hasPiscina = TRUE THEN priceByArea END) as avg_price_with,
+            AVG(CASE WHEN hasPiscina = FALSE THEN priceByArea END) as avg_price_without,
+            COUNT(CASE WHEN hasPiscina = TRUE THEN 1 END) as count_with,
+            COUNT(CASE WHEN hasPiscina = FALSE THEN 1 END) as count_without
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        WHERE priceByArea IS NOT NULL
+        
+        UNION ALL
+        
+        SELECT 
+            'hasCalefaccion' as feature,
+            AVG(CASE WHEN hasCalefaccion = TRUE THEN priceByArea END) as avg_price_with,
+            AVG(CASE WHEN hasCalefaccion = FALSE THEN priceByArea END) as avg_price_without,
+            COUNT(CASE WHEN hasCalefaccion = TRUE THEN 1 END) as count_with,
+            COUNT(CASE WHEN hasCalefaccion = FALSE THEN 1 END) as count_without
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        WHERE priceByArea IS NOT NULL
+        
+        UNION ALL
+        
+        SELECT 
+            'exterior' as feature,
+            AVG(CASE WHEN exterior = TRUE THEN priceByArea END) as avg_price_with,
+            AVG(CASE WHEN exterior = FALSE THEN priceByArea END) as avg_price_without,
+            COUNT(CASE WHEN exterior = TRUE THEN 1 END) as count_with,
+            COUNT(CASE WHEN exterior = FALSE THEN 1 END) as count_without
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+        WHERE priceByArea IS NOT NULL
+    )
+    SELECT 
+        feature,
+        avg_price_with,
+        avg_price_without,
+        (avg_price_with - avg_price_without) as price_diff,
+        count_with,
+        count_without
+    FROM boolean_features
+    ORDER BY price_diff DESC
+    """
+    
+    try:
+        df_boolean = client.query(query_boolean).to_dataframe()
+        
+        # Create side-by-side comparison chart
+        fig_boolean = px.bar(
+            df_boolean, 
+            x='feature', 
+            y=['avg_price_with', 'avg_price_without'],
+            title="Average Price per m² by Boolean Feature",
+            labels={'value': 'Price per m² (€)', 'variable': 'Condition'},
+            barmode='group',
+            color_discrete_map={'avg_price_with': '#2ecc71', 'avg_price_without': '#e74c3c'}
+        )
+        fig_boolean.update_layout(legend_title_text='Condition', xaxis_title='Feature')
+        st.plotly_chart(fig_boolean, use_container_width=True)
+        
+        # Show price difference
+        fig_diff = px.bar(
+            df_boolean, 
+            x='feature', 
+            y='price_diff',
+            title="Price Impact per Feature (€/m² difference)",
+            labels={'price_diff': 'Price Difference (€/m²)'},
+            color='price_diff',
+            color_continuous_scale='RdYlGn'
+        )
+        st.plotly_chart(fig_diff, use_container_width=True)
+        
+        with st.expander("See detailed data"):
+            st.dataframe(df_boolean)
+            
+    except Exception as e:
+        st.warning(f"Could not load boolean features impact: {e}")
+
+    # --- 3. Model Performance Comparison (All Models) ---
+    st.markdown("---")
+    st.subheader("3. Model Performance Comparison")
+    st.markdown("Comparing all 6 models tested during development to select the best algorithm.")
+    
+    # All 6 models from the notebook
+    models = {
+        "Boosted Tree (Initial)": "boosted_tree_price_model_v2",
+        "Linear Regression": "linear_reg_price_model",
+        "DNN Regression": "dnn_reg_price_model",
+        "Boosted Tree (Shallow)": "boosted_tree_config_1_shallow",
+        "Boosted Tree (Deep)": "boosted_tree_config_2_deep",
+        "Boosted Tree (Regularized)": "boosted_tree_config_3_regularized"
+    }
+    
+    eval_results = []
+    
+    try:
+        for model_name, model_id in models.items():
+            query_eval = f"""
+            SELECT 
+                mean_absolute_error, 
+                mean_squared_error, 
+                r2_score
+            FROM ML.EVALUATE(MODEL `chromatic-hue-477018-u1.housing_prices.{model_id}`)
+            """
+            try:
+                df_eval = client.query(query_eval).to_dataframe()
+                # Calculate RMSE from mean_squared_error
+                df_eval['root_mean_squared_error'] = df_eval['mean_squared_error'] ** 0.5
+                df_eval['Model'] = model_name
+                eval_results.append(df_eval)
+            except Exception as e:
+                st.info(f"Model {model_name} not available (possibly deleted or not yet trained)")
+            
+        if eval_results:
+            df_comparison = pd.concat(eval_results)
+            
+            # Custom colors for the 6 models
+            colors = ['#3498db', '#e74c3c', '#2ecc71', '#f39c12', '#9b59b6', '#34495e']
+            
+            # Plot Comparison
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                fig_mae = px.bar(df_comparison, x='Model', y='mean_absolute_error', 
+                                 title="MAE (€)<br><sub>Lower is better</sub>", 
+                                 color='Model',
+                                 color_discrete_sequence=colors)
+                fig_mae.update_xaxes(tickangle=45)
+                st.plotly_chart(fig_mae, use_container_width=True)
+                
+            with col2:
+                fig_rmse = px.bar(df_comparison, x='Model', y='root_mean_squared_error', 
+                                  title="RMSE (€)<br><sub>Lower is better</sub>",
+                                  color='Model',
+                                  color_discrete_sequence=colors)
+                fig_rmse.update_xaxes(tickangle=45)
+                st.plotly_chart(fig_rmse, use_container_width=True)
+                
+            with col3:
+                fig_r2 = px.bar(df_comparison, x='Model', y='r2_score', 
+                                title="R² Score<br><sub>Higher is better, max=1</sub>",
+                                color='Model',
+                                color_discrete_sequence=colors)
+                fig_r2.update_xaxes(tickangle=45)
+                fig_r2.update_yaxes(range=[0, 1])
+                st.plotly_chart(fig_r2, use_container_width=True)
+                
+            st.success("✅ **Boosted Tree (Deep)** was selected as the final model due to superior performance across all metrics.")
+            
+    except Exception as e:
+        st.warning(f"Could not load model evaluation metrics: {e}")
+
+    # --- 4. Residual Analysis ---
+    st.markdown("---")
+    st.subheader("4. Residual Analysis")
     st.markdown("Analyzing where the model makes errors (Residual = Predicted - Actual).")
     
     query_residuals = """
@@ -180,8 +309,9 @@ def render_model_insights(client, bq_available):
     except Exception as e:
         st.error(f"Error loading residual data: {e}")
 
-    # --- 3. Predicted vs Real Price ---
-    st.subheader("3. Predicted vs Real Price")
+    # --- 5. Predicted vs Real Price ---
+    st.markdown("---")
+    st.subheader("5. Predicted vs Real Price")
     try:
         fig_pred = px.scatter(df_res, x='price', y='predicted_price', color='final_opportunity_score',
                               title="Predicted vs Real Price (Log Scale)",
@@ -198,3 +328,88 @@ def render_model_insights(client, bq_available):
         
     except Exception as e:
         pass
+
+    # --- 6. Explainability Analysis for Top Opportunities ---
+    st.markdown("---")
+    st.subheader("6. Explainability Analysis for Top 4 Opportunities")
+    st.markdown("Understanding **why** the model predicts higher prices for specific properties using feature attributions.")
+    
+    query_explain = """
+    SELECT *
+    FROM ML.EXPLAIN_PREDICT(
+        MODEL `chromatic-hue-477018-u1.housing_prices.boosted_tree_price_model_v2`,
+        (SELECT * FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
+         ORDER BY final_opportunity_score DESC
+         LIMIT 4)
+    )
+    """
+    
+    try:
+        df_explain = client.query(query_explain).to_dataframe()
+        
+        # Display each opportunity with its feature attributions
+        for idx, row in df_explain.iterrows():
+            with st.expander(f"🏆 Opportunity #{idx+1}: {row['district']} - {row['neighborhood']} | Score: {row['final_opportunity_score']:.1f}", expanded=(idx==0)):
+                col1, col2 = st.columns([1, 2])
+                
+                with col1:
+                    st.markdown(f"""
+                    **Property Details:**
+                    - **Price:** {row['price']:,.0f} €
+                    - **Predicted:** {row['predicted_price']:,.0f} €
+                    - **Gain:** +{row['model_gain']:,.0f} € ({row['model_gain_pct']:+.1f}%)
+                    - **Size:** {row['size']} m²
+                    - **Rooms:** {row['rooms']}
+                    - **Type:** {row['propertyType']}
+                    """)
+                
+                with col2:
+                    # Extract feature attributions from the row
+                    # ML.EXPLAIN_PREDICT returns columns with feature names and their attribution values
+                    attribution_cols = [col for col in df_explain.columns if col.endswith('_attribution') or 
+                                       (col not in ['price', 'predicted_price', 'model_gain', 'model_gain_pct', 
+                                                    'final_opportunity_score', 'district', 'neighborhood', 
+                                                    'propertyType', 'size', 'rooms', 'bathrooms', 'floor',
+                                                    'hasLift', 'exterior', 'latitude', 'longitude', 'priceByArea',
+                                                    'avg_price_per_sqm_neighborhood', 'below_market_pct',
+                                                    'distance_to_center', 'amenities_score', 'residual',
+                                                    'hasParkingSpace', 'hasPiscina', 'hasCalefaccion', 'hasAire',
+                                                    'Ocupada', 'NudaPropiedad'])]
+                    
+                    if attribution_cols:
+                        # Create attribution dataframe
+                        attributions = []
+                        for col in attribution_cols:
+                            val = row[col]
+                            if pd.notna(val) and val != 0:
+                                feature_name = col.replace('_attribution', '') if col.endswith('_attribution') else col
+                                attributions.append({'Feature': feature_name, 'Attribution': val})
+                        
+                        if attributions:
+                            df_attr = pd.DataFrame(attributions).sort_values('Attribution', ascending=True)
+                            
+                            # Plot feature attributions
+                            fig_attr = px.bar(
+                                df_attr, 
+                                x='Attribution', 
+                                y='Feature', 
+                                orientation='h',
+                                title=f"Feature Attributions (Impact on Price)",
+                                labels={'Attribution': 'Impact on Price (€)'},
+                                color='Attribution',
+                                color_continuous_scale='RdYlGn'
+                            )
+                            fig_attr.add_vline(x=0, line_dash="dash", line_color="black")
+                            fig_attr.update_layout(height=400, yaxis={'categoryorder':'total ascending'})
+                            st.plotly_chart(fig_attr, use_container_width=True)
+                            
+                            st.caption("🟢 Positive bars: Features increasing predicted price | 🔴 Negative bars: Features decreasing predicted price")
+                        else:
+                            st.info("No attribution data available for this property.")
+                    else:
+                        st.warning("Feature attribution columns not found in ML.EXPLAIN_PREDICT results.")
+        
+    except Exception as e:
+        st.warning(f"Could not load explainability data: {e}")
+        st.info("💡 ML.EXPLAIN_PREDICT provides individual feature attributions showing which characteristics drive the model's price prediction for each property.")
+

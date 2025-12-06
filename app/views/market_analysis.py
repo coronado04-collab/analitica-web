@@ -54,47 +54,9 @@ def render_market_analysis(client, bq_available):
         except Exception as e:
             st.error(f"Error loading historical data: {e}")
 
-        # --- 2. Current Market Distribution ---
+        # --- 2. Neighborhood Analysis ---
         st.markdown("---")
-        st.subheader("2. Current Market Distribution")
-        
-        # Load a sample of current data for distributions
-        query_dist = """
-        SELECT price, size, district, neighborhood, priceByArea 
-        FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
-        WHERE price IS NOT NULL AND size > 0
-        LIMIT 5000
-        """
-        try:
-            df_dist = client.query(query_dist).to_dataframe()
-            
-            col1, col2 = st.columns(2)
-            
-            with col1:
-                # Price Distribution
-                fig_price = px.histogram(df_dist, x='price', nbins=50, title="Price Distribution (Linear)",
-                                         color_discrete_sequence=['green'])
-                st.plotly_chart(fig_price, use_container_width=True)
-                
-            with col2:
-                # Size Distribution
-                fig_size = px.histogram(df_dist, x='size', nbins=50, title="Size Distribution (m²)",
-                                        color_discrete_sequence=['orange'])
-                fig_size.update_xaxes(range=[0, 500]) # Limit to avoid outliers
-                st.plotly_chart(fig_size, use_container_width=True)
-            
-            # Price vs Size
-            st.subheader("Price vs Size Correlation")
-            fig_scatter = px.scatter(df_dist, x='size', y='price', color='district', opacity=0.5,
-                                     title="Price vs Size (Log Scale)", log_x=True, log_y=True)
-            st.plotly_chart(fig_scatter, use_container_width=True)
-            
-        except Exception as e:
-            st.error(f"Error loading distribution data: {e}")
-
-        # --- 3. Neighborhood Analysis ---
-        st.markdown("---")
-        st.subheader("3. Neighborhood Analysis")
+        st.subheader("2. Neighborhood Analysis")
         
         query_neigh = """
         SELECT 
@@ -133,9 +95,9 @@ def render_market_analysis(client, bq_available):
         except Exception as e:
             st.error(f"Error loading neighborhood data: {e}")
 
-        # --- 4. Growth Analysis (INE Data) ---
+        # --- 3. Growth Analysis (INE Data) ---
         st.markdown("---")
-        st.subheader("4. Growth Analysis (2007-2024)")
+        st.subheader("3. Growth Analysis (2007-2024)")
         
         try:
             # Check if growth columns exist
@@ -172,9 +134,9 @@ def render_market_analysis(client, bq_available):
         except Exception as e:
             st.error(f"Error loading growth data: {e}")
 
-        # --- 5. Heatmap (INE Data) ---
+        # --- 4. Heatmap (INE Data) ---
         st.markdown("---")
-        st.subheader("5. Price Heatmap by District and Year")
+        st.subheader("4. Price Heatmap by District and Year")
         
         try:
             # Prepare data for heatmap
