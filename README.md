@@ -113,7 +113,7 @@ Respond ONLY with valid JSON: {"hasPiscina": bool, ...}
 
 **Location:** `notebooks/INE_distritos.ipynb`
 
-**Source:** Instituto Nacional de Estadística (Spain's national statistics institute)
+**Source:** Ayuntamiento de Madrid + Comunidad de Madrid open data bank
 
 **Dataset:** Historical housing prices per m² by Madrid district (2007-2024)
 
