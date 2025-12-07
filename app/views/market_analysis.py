@@ -7,7 +7,7 @@ def render_market_analysis(client, bq_available):
     
     if bq_available:
         # --- 1. Historical Trends ---
-        st.subheader("1. Historical Price Trends (INE)")
+        st.subheader("1. Historical Price Trends (Ayuntamiento de Madrid + Comunidad de Madrid)")
         query_hist = """
         SELECT * FROM `chromatic-hue-477018-u1.housing_prices.housing_prices_historical`
         """
@@ -95,7 +95,7 @@ def render_market_analysis(client, bq_available):
         except Exception as e:
             st.error(f"Error loading neighborhood data: {e}")
 
-        # --- 3. Growth Analysis (INE Data) ---
+        # --- 3. Growth Analysis (Ayuntamiento de Madrid + Comunidad de Madrid Data) ---
         st.markdown("---")
         st.subheader("3. Growth Analysis (2007-2024)")
         
@@ -134,7 +134,7 @@ def render_market_analysis(client, bq_available):
         except Exception as e:
             st.error(f"Error loading growth data: {e}")
 
-        # --- 4. Heatmap (INE Data) ---
+        # --- 4. Heatmap (Ayuntamiento de Madrid + Comunidad de Madrid Data) ---
         st.markdown("---")
         st.subheader("4. Price Heatmap by District and Year")
         
