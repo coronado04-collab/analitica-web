@@ -109,7 +109,7 @@ Respond ONLY with valid JSON: {"hasPiscina": bool, ...}
 
 ---
 
-## INE Historical Data Integration
+## Ayuntamiento de Madrid + Comunidad de Madrid Historical Data Integration
 
 **Location:** `notebooks/INE_distritos.ipynb`
 
@@ -118,12 +118,17 @@ Respond ONLY with valid JSON: {"hasPiscina": bool, ...}
 **Dataset:** Historical housing prices per m² by Madrid district (2007-2024)
 
 **Process:**
-1. Load CSV from INE open data portal
-2. Pivot wide format (year columns) for time series analysis
-3. Calculate growth metrics:
+1. Load CSV from Ayuntamiento de Madrid open data portal
+2. The data is cleaned to select only "Euros/m2" and "Total" category information
+for the 2007-2024 period. District names are normalized, and price values are converted
+to a numeric (float) format.
+3. Housing price data for municipalities (only the ones present in our housing dataset) in
+the Community of Madrid is downloaded, processed, and merged with the district data.
+Interpolation is used to handle missing data points.
+5. Calculate growth metrics:
    - `tasa_crecimiento_2007_2024_%` (18-year accumulated growth)
    - `crecimiento_2024_vs_2023_%` (year-over-year)
-4. Upload to BigQuery: `housing_prices.housing_prices_historical`
+6. Upload to BigQuery: `housing_prices.housing_prices_historical`
 
 **Usage:** Dashboard historical trends and district ranking analysis
 
@@ -313,11 +318,11 @@ app/
 
 **Data Sources:**
 - `housing_prices.housing_idealista` (18,480 listings)
-- `housing_prices.housing_prices_historical` (INE 2007-2024)
+- `housing_prices.housing_prices_historical` (Ayuntamiento de Madrid + Comunidad de Madrid 2007-2024)
 
 **Visualizations:**
 
-**A. Historical Price Trends (INE)**
+**A. Historical Price Trends (Ayuntamiento de Madrid + Comunidad de Madrid)**
 - Line chart: Price/m² evolution by district (2007-2024)
 - Interactive filter: Top 5 expensive, Top 5 affordable, or custom selection
 - **Insight:** Salamanca grew 45% since 2007, Villaverde only 18%
@@ -486,7 +491,7 @@ Step 2: Data Enrichment         │
 └── Vertex AI LLM (Gemini) ─────┤
     Extract 5 boolean features  │
                                 │
-Step 3: INE Integration         │
+Step 3: Context Data Integration│
 └── Historical prices (21 dist.)┤
                                 │
 Step 4: BigQuery Upload         ├─→ housing_idealista (18,480 rows)
@@ -506,7 +511,7 @@ Step 6: Dashboard Deployment    │
 |-------|------|---------|---------|
 | `housing_idealista` | 18,480 | 35 | Raw listings (all sources) |
 | `housing_opportunities` | 8,247 | 28 | Scored investment opportunities |
-| `housing_prices_historical` | 21 | 21 | INE district trends (2007-2024) |
+| `housing_prices_historical` | 21 | 21 | Ayuntamiento de Madrid district trends (2007-2024) |
 | `boosted_tree_price_model_v2` | - | - | Trained BQML model |
 
 ---
@@ -560,7 +565,7 @@ analitica-web/
 │   ├── oportunidades_vivienda_madrid.csv           # Top 500 opportunities
 │   ├── idealista_API_data.json                     # Raw API response
 │   ├── tupisos_madrid_5000_raw.csv                 # Raw TuPisos scrape
-│   └── precios_vivienda_distritos_municipios_2007_2024.csv  # INE data
+│   └── precios_vivienda_distritos_municipios_2007_2024.csv  # Ayuntamiento de Madrid + Comunidad de Madrid data
 │
 ├── notebooks/                  # Jupyter notebooks (ETL pipeline)
 │   ├── idealista/
@@ -707,4 +712,3 @@ Educational project - UC3M. Data sources subject to Idealista API Terms of Servi
 - [BigQuery ML Documentation](https://cloud.google.com/bigquery/docs/bqml-introduction)
 - [Vertex AI Generative AI](https://cloud.google.com/vertex-ai/docs/generative-ai/learn/overview)
 - [Streamlit Documentation](https://docs.streamlit.io)
-- [INE Open Data](https://www.ine.es/en/)
