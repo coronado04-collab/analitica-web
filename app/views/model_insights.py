@@ -398,50 +398,48 @@ def render_model_insights(client, bq_available):
                     """)
                 
                 with col2:
-                    # Extract feature attributions from the row
-                    # ML.EXPLAIN_PREDICT returns columns with feature names and their attribution values
-                    attribution_cols = [col for col in df_explain.columns if col.endswith('_attribution') or 
-                                       (col not in ['price', 'predicted_price', 'model_gain', 'model_gain_pct', 
-                                                    'final_opportunity_score', 'district', 'neighborhood', 
-                                                    'propertyType', 'size', 'rooms', 'bathrooms', 'floor',
-                                                    'hasLift', 'exterior', 'latitude', 'longitude', 'priceByArea',
-                                                    'avg_price_per_sqm_neighborhood', 'below_market_pct',
-                                                    'distance_to_center', 'amenities_score', 'residual',
-                                                    'hasParkingSpace', 'hasPiscina', 'hasCalefaccion', 'hasAire',
-                                                    'Ocupada', 'NudaPropiedad'])]
-                    
-                    if attribution_cols:
-                        # Create attribution dataframe
-                        attributions = []
-                        for col in attribution_cols:
-                            val = row[col]
-                            if pd.notna(val) and val != 0:
-                                feature_name = col.replace('_attribution', '') if col.endswith('_attribution') else col
-                                attributions.append({'Feature': feature_name, 'Attribution': val})
+                    # ML.EXPLAIN_PREDICT returns top_feature_attributions as a STRUCT
+                    if 'top_feature_attributions' in df_explain.columns:
+                        attributions_data = row['top_feature_attributions']
                         
-                        if attributions:
-                            df_attr = pd.DataFrame(attributions).sort_values('Attribution', ascending=True)
+                        if attributions_data and len(attributions_data) > 0:
+                            # Extract features and attributions
+                            features = []
+                            attributions = []
                             
-                            # Plot feature attributions
-                            fig_attr = px.bar(
-                                df_attr, 
-                                x='Attribution', 
-                                y='Feature', 
-                                orientation='h',
-                                title=f"Feature Attributions (Impact on Price)",
-                                labels={'Attribution': 'Impact on Price (€)'},
-                                color='Attribution',
-                                color_continuous_scale='RdYlGn'
-                            )
-                            fig_attr.add_vline(x=0, line_dash="dash", line_color="black")
-                            fig_attr.update_layout(height=400, yaxis={'categoryorder':'total ascending'})
-                            st.plotly_chart(fig_attr, use_container_width=True)
+                            for item in attributions_data:
+                                if isinstance(item, dict) and 'feature' in item and 'attribution' in item:
+                                    features.append(item['feature'])
+                                    attributions.append(item['attribution'])
                             
-                            st.caption("🟢 Positive bars: Features increasing predicted price | 🔴 Negative bars: Features decreasing predicted price")
+                            if features and attributions:
+                                df_attr = pd.DataFrame({
+                                    'Feature': features,
+                                    'Attribution': attributions
+                                }).sort_values('Attribution', ascending=True)
+                                
+                                # Plot feature attributions
+                                fig_attr = px.bar(
+                                    df_attr, 
+                                    x='Attribution', 
+                                    y='Feature', 
+                                    orientation='h',
+                                    title=f"Feature Attributions (Impact on Price)",
+                                    labels={'Attribution': 'Impact on Price (€)'},
+                                    color='Attribution',
+                                    color_continuous_scale='RdYlGn'
+                                )
+                                fig_attr.add_vline(x=0, line_dash="dash", line_color="black")
+                                fig_attr.update_layout(height=400, yaxis={'categoryorder':'total ascending'})
+                                st.plotly_chart(fig_attr, use_container_width=True)
+                                
+                                st.caption("🟢 Positive bars: Features increasing predicted price | 🔴 Negative bars: Features decreasing predicted price")
+                            else:
+                                st.info("No attribution data available for this property.")
                         else:
                             st.info("No attribution data available for this property.")
                     else:
-                        st.warning("Feature attribution columns not found in ML.EXPLAIN_PREDICT results.")
+                        st.warning("Feature attribution column (top_feature_attributions) not found in ML.EXPLAIN_PREDICT results.")
         
     except Exception as e:
         st.warning(f"Could not load explainability data: {e}")
