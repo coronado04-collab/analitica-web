@@ -335,43 +335,45 @@ def render_model_insights(client, bq_available):
     st.markdown("Understanding **why** the model predicts higher prices for specific properties using feature attributions.")
     
     query_explain = """
+    WITH top_opportunities AS (
+        SELECT price, size, latitude, longitude, 
+               final_opportunity_score, predicted_price, model_gain, model_gain_pct,
+               propertyType, district, neighborhood, rooms, bathrooms, floor
+        FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
+        ORDER BY final_opportunity_score DESC
+        LIMIT 4
+    )
     SELECT *
     FROM ML.EXPLAIN_PREDICT(
         MODEL `chromatic-hue-477018-u1.housing_prices.boosted_tree_price_model_v2`,
         (SELECT 
-            t1.price, t1.size, t1.rooms, t1.bathrooms, t1.propertyType, 
-            t1.exterior, t1.hasLift, t1.floor, t1.district, t1.neighborhood, 
-            t1.municipality, t1.latitude, t1.longitude,
-            COALESCE(t1.parkingSpace_hasParkingSpace, FALSE) AS hasParkingSpace,
-            COALESCE(t1.hasPiscina, FALSE) AS hasPiscina,
-            COALESCE(t1.hasCalefaccion, FALSE) AS hasCalefaccion,
-            COALESCE(t1.hasAire, FALSE) AS hasAire,
+            h.price, h.size, h.rooms, h.bathrooms, h.propertyType, 
+            h.exterior, h.hasLift, h.floor, h.district, h.neighborhood, 
+            h.municipality, h.latitude, h.longitude,
+            COALESCE(h.parkingSpace_hasParkingSpace, FALSE) AS hasParkingSpace,
+            COALESCE(h.hasPiscina, FALSE) AS hasPiscina,
+            COALESCE(h.hasCalefaccion, FALSE) AS hasCalefaccion,
+            COALESCE(h.hasAire, FALSE) AS hasAire,
             -- Feature engineering (must match model training)
-            SQRT(POW(t1.latitude - 40.4168, 2) + POW(t1.longitude - (-3.7038), 2)) AS distance_to_center,
-            SAFE_DIVIDE(t1.rooms, t1.size) * 100 AS rooms_per_100sqm,
-            SAFE_DIVIDE(t1.bathrooms, t1.size) * 100 AS bathrooms_per_100sqm,
-            SAFE_DIVIDE(t1.rooms, NULLIF(t1.bathrooms, 0)) AS rooms_bathrooms_ratio,
-            POW(t1.size, 2) / 10000 AS size_squared,
-            t1.size * SQRT(POW(t1.latitude - 40.4168, 2) + POW(t1.longitude - (-3.7038), 2)) AS size_distance_interaction,
-            (CASE WHEN t1.exterior = TRUE THEN 1 ELSE 0 END +
-             CASE WHEN t1.hasLift = TRUE THEN 1 ELSE 0 END +
-             CASE WHEN t1.parkingSpace_hasParkingSpace = TRUE THEN 1 ELSE 0 END +
-             CASE WHEN t1.hasPiscina = TRUE THEN 1 ELSE 0 END +
-             CASE WHEN t1.hasCalefaccion = TRUE THEN 1 ELSE 0 END +
-             CASE WHEN t1.hasAire = TRUE THEN 1 ELSE 0 END) AS amenities_score,
-            t2.final_opportunity_score, t2.predicted_price, t2.model_gain, t2.model_gain_pct
-         FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista` t1
-         INNER JOIN (
-             SELECT price, size, latitude, longitude, 
-                    final_opportunity_score, predicted_price, model_gain, model_gain_pct
-             FROM `chromatic-hue-477018-u1.housing_prices.housing_opportunities`
-             ORDER BY final_opportunity_score DESC
-             LIMIT 4
-         ) t2
-         ON t1.price = t2.price 
-         AND t1.size = t2.size 
-         AND t1.latitude = t2.latitude 
-         AND t1.longitude = t2.longitude
+            SQRT(POW(h.latitude - 40.4168, 2) + POW(h.longitude - (-3.7038), 2)) AS distance_to_center,
+            SAFE_DIVIDE(h.rooms, h.size) * 100 AS rooms_per_100sqm,
+            SAFE_DIVIDE(h.bathrooms, h.size) * 100 AS bathrooms_per_100sqm,
+            SAFE_DIVIDE(h.rooms, NULLIF(h.bathrooms, 0)) AS rooms_bathrooms_ratio,
+            POW(h.size, 2) / 10000 AS size_squared,
+            h.size * SQRT(POW(h.latitude - 40.4168, 2) + POW(h.longitude - (-3.7038), 2)) AS size_distance_interaction,
+            (CASE WHEN h.exterior = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN h.hasLift = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN h.parkingSpace_hasParkingSpace = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN h.hasPiscina = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN h.hasCalefaccion = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN h.hasAire = TRUE THEN 1 ELSE 0 END) AS amenities_score,
+            t.final_opportunity_score, t.predicted_price, t.model_gain, t.model_gain_pct
+         FROM `chromatic-hue-477018-u1.housing_prices.housing_joined` h
+         INNER JOIN top_opportunities t
+         ON h.price = t.price 
+         AND h.size = t.size 
+         AND h.latitude = t.latitude 
+         AND h.longitude = t.longitude
         )
     )
     """
