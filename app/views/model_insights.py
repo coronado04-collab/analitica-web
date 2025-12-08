@@ -16,9 +16,8 @@ def render_model_insights(client, bq_available):
     
     query_dist = """
     SELECT price, size, district
-    FROM `chromatic-hue-477018-u1.housing_prices.housing_idealista`
+    FROM `chromatic-hue-477018-u1.housing_prices.housing_joined`
     WHERE price IS NOT NULL AND size > 0
-    LIMIT 5000
     """
     try:
         df_dist = client.query(query_dist).to_dataframe()
@@ -349,11 +348,13 @@ def render_model_insights(client, bq_available):
         (SELECT 
             h.price, h.size, h.rooms, h.bathrooms, h.propertyType, 
             h.exterior, h.hasLift, h.floor, h.district, h.neighborhood, 
-            h.municipality, h.latitude, h.longitude,
+            h.municipality, h.latitude, h.longitude, h.priceByArea,
             COALESCE(h.parkingSpace_hasParkingSpace, FALSE) AS hasParkingSpace,
             COALESCE(h.hasPiscina, FALSE) AS hasPiscina,
             COALESCE(h.hasCalefaccion, FALSE) AS hasCalefaccion,
             COALESCE(h.hasAire, FALSE) AS hasAire,
+            COALESCE(h.Ocupada, FALSE) AS Ocupada,
+            COALESCE(h.NudaPropiedad, FALSE) AS NudaPropiedad,
             -- Feature engineering (must match model training)
             SQRT(POW(h.latitude - 40.4168, 2) + POW(h.longitude - (-3.7038), 2)) AS distance_to_center,
             SAFE_DIVIDE(h.rooms, h.size) * 100 AS rooms_per_100sqm,
@@ -374,6 +375,11 @@ def render_model_insights(client, bq_available):
          AND h.size = t.size 
          AND h.latitude = t.latitude 
          AND h.longitude = t.longitude
+         WHERE h.price IS NOT NULL 
+           AND h.size IS NOT NULL 
+           AND h.size > 0
+           AND h.latitude IS NOT NULL 
+           AND h.longitude IS NOT NULL
         )
     )
     """
@@ -402,16 +408,43 @@ def render_model_insights(client, bq_available):
                     if 'top_feature_attributions' in df_explain.columns:
                         attributions_data = row['top_feature_attributions']
                         
-                        if attributions_data and len(attributions_data) > 0:
+                        # Handle different possible data types
+                        try:
                             # Extract features and attributions
                             features = []
                             attributions = []
                             
-                            for item in attributions_data:
-                                if isinstance(item, dict) and 'feature' in item and 'attribution' in item:
-                                    features.append(item['feature'])
-                                    attributions.append(item['attribution'])
+                            # Check if data exists
+                            # For numpy arrays, we can't use pd.notna() or boolean checks directly
+                            # Instead, check for None first, then try to iterate
+                            if attributions_data is None:
+                                pass  # Will show "No attribution data" below
+                            else:
+                                # Try to iterate - works for list, numpy array, pandas Series
+                                try:
+                                    # Convert to list first to avoid numpy array boolean ambiguity
+                                    items_to_process = list(attributions_data) if hasattr(attributions_data, '__iter__') else [attributions_data]
+                                    
+                                    for item in items_to_process:
+                                        # Check if it's a dict-like object
+                                        if isinstance(item, dict):
+                                            if 'feature' in item and 'attribution' in item:
+                                                features.append(item['feature'])
+                                                attributions.append(item['attribution'])
+                                        # Check if it has feature/attribution attributes
+                                        elif hasattr(item, 'feature') and hasattr(item, 'attribution'):
+                                            features.append(item.feature)
+                                            attributions.append(item.attribution)
+                                        # Check if it's a tuple/list with 2 elements
+                                        elif hasattr(item, '__len__') and len(item) == 2:
+                                            features.append(item[0])
+                                            attributions.append(item[1])
+                                            
+                                except (TypeError, KeyError, AttributeError, IndexError) as e:
+                                    st.warning(f"Could not parse attribution item: {e}")
+                                    pass  # Will show "No attribution data" below
                             
+                            # If we successfully extracted features and attributions
                             if features and attributions:
                                 df_attr = pd.DataFrame({
                                     'Feature': features,
@@ -436,8 +469,17 @@ def render_model_insights(client, bq_available):
                                 st.caption("🟢 Positive bars: Features increasing predicted price | 🔴 Negative bars: Features decreasing predicted price")
                             else:
                                 st.info("No attribution data available for this property.")
-                        else:
-                            st.info("No attribution data available for this property.")
+                                
+                        except Exception as e:
+                            st.error(f"Error parsing attributions: {e}")
+                            # Debug information
+                            import traceback
+                            st.code(traceback.format_exc())
+                            st.info(f"Attribution data type: {type(attributions_data)}")
+                            if hasattr(attributions_data, 'shape'):
+                                st.info(f"Shape: {attributions_data.shape}")
+                            if hasattr(attributions_data, '__len__'):
+                                st.info(f"Length: {len(attributions_data)}")
                     else:
                         st.warning("Feature attribution column (top_feature_attributions) not found in ML.EXPLAIN_PREDICT results.")
         
