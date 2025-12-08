@@ -11,6 +11,28 @@ def render_opportunity_finder(client, bq_available):
         st.image("source/map.png", width=130)
     with col2:
         st.markdown("### Explore the best investment opportunities in Madrid")
+        
+    # Explanation of opportunity scoring
+    with st.expander("📊 How is the Opportunity Score calculated?"):
+        st.markdown("""
+        **Opportunity Score (0-100)** combines multiple investment factors:
+        
+        - **40% - Model Gain:** Properties where ML model predicts higher value than list price
+        - **30% - Below Market:** Price per m² is lower than neighborhood average
+        - **20% - Affordability:** Budget-friendly properties (<€300k, 2BR+, >50m²)
+        - **10% - Amenities:** Quality features (elevator, parking, exterior, pool, heating, AC)
+        
+        **Base filters applied:**
+        - ✅ `Predicted Price > List Price` (model sees upside potential)
+        - ✅ No legal issues (occupied properties or bare ownership restrictions excluded)
+        
+        **Dataset breakdown:**
+        - **18,480 total properties** in Madrid
+        - **5,765 opportunities identified** (31% - meet base criteria)
+        - **916 high-quality opportunities** (5% - score ≥ 50)
+        
+        💡 *Adjust the "Min Opportunity Score" slider below to explore different quality thresholds.*
+        """)
     
     if bq_available:
         # Load ALL Opportunities (Winners)
@@ -97,6 +119,9 @@ def render_opportunity_finder(client, bq_available):
                 else: score_emoji = "⭐"
                 
                 # Detailed Popup HTML
+                property_url = row.get('url', '')
+                url_html = f'<a href="{property_url}" target="_blank" style="display: inline-block; margin-top: 8px; padding: 6px 12px; background-color: #3498db; color: white; text-decoration: none; border-radius: 4px; font-size: 11px;">🔗 View Listing</a>' if property_url else ''
+                
                 popup_html = f"""
                 <div style="font-family: Arial, sans-serif; width: 320px;">
                     <h4 style="margin-bottom: 5px; color: #2c3e50;">{score_emoji} {row['propertyType']}</h4>
@@ -126,6 +151,7 @@ def render_opportunity_finder(client, bq_available):
                         <b>This property:</b> {row['priceByArea']:,.0f}€ 
                         ({row['below_market_pct']:+.1f}% vs market)
                     </p>
+                    {url_html}
                 </div>
                 """
                 
