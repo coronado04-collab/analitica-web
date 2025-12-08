@@ -28,7 +28,7 @@ Data Collection → Data Enrichment → BigQuery ML → Streamlit Dashboard
 - **Data Sources:** Idealista API, TuPisos web scraping
 - **Storage:** Google BigQuery
 - **ML Platform:** BigQuery ML (Boosted Trees, DNN, Linear Regression)
-- **LLM:** Vertex AI Gemini 1.5 Flash
+- **LLM:** Vertex AI Gemini 2.5 Flash
 - **Visualization:** Streamlit + Plotly + Folium
 - **Deployment:** Google Cloud Run, Cloud Build (CI/CD)
 
@@ -81,7 +81,7 @@ Data Collection → Data Enrichment → BigQuery ML → Streamlit Dashboard
 
 **Challenge:** Property descriptions contain unstructured text with valuable features not in structured fields.
 
-**Solution:** Vertex AI Gemini 1.5 Flash for batch extraction
+**Solution:** Vertex AI Gemini 2.5 Flash for batch extraction
 
 **Extracted Boolean Features:**
 - `hasPiscina` (pool)
@@ -98,7 +98,7 @@ Respond ONLY with valid JSON: {"hasPiscina": bool, ...}
 ```
 
 **API Configuration:**
-- Model: `gemini-1.5-flash-002`
+- Model: `gemini-2.5-flash`
 - Temperature: 0.0 (deterministic)
 - Response format: `application/json`
 - Batch processing: 18,480 descriptions
