@@ -1,0 +1,7 @@
+streamlit
+pandas
+google-cloud-bigquery
+plotly
+folium
+streamlit-folium
+db-dtypes
