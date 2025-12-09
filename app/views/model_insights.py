@@ -337,29 +337,10 @@ def render_model_insights(client, bq_available):
     except Exception as e:
         st.error(f"Error loading residual data: {e}")
 
-    # --- 5. Predicted vs Real Price ---
-    st.markdown("---")
-    st.subheader("5. Predicted vs Real Price")
-    try:
-        fig_pred = px.scatter(df_res, x='price', y='predicted_price', color='final_opportunity_score',
-                              title="Predicted vs Real Price (Log Scale)",
-                              log_x=True, log_y=True,
-                              labels={'price': 'Actual Price (€)', 'predicted_price': 'Predicted Price (€)'})
-        
-        # Add identity line
-        min_val = min(df_res['price'].min(), df_res['predicted_price'].min())
-        max_val = max(df_res['price'].max(), df_res['predicted_price'].max())
-        fig_pred.add_shape(type="line", x0=min_val, y0=min_val, x1=max_val, y1=max_val,
-                           line=dict(color="Red", dash="dash"))
-        
-        st.plotly_chart(fig_pred, use_container_width=True)
-        
-    except Exception as e:
-        pass
 
-    # --- 6. Explainability Analysis for Top Opportunities ---
+    # --- 5. Explainability Analysis for Top Opportunities ---
     st.markdown("---")
-    st.subheader("6. Explainability Analysis for Top 4 Opportunities")
+    st.subheader("5. Explainability Analysis for Top 4 Opportunities")
     st.markdown("Understanding **why** the model predicts higher prices for specific properties using feature attributions.")
     
     query_explain = """

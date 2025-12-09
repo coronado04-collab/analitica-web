@@ -51,3 +51,5 @@ gcloud run deploy madrid-housing-app `
 
 ### Important Note on Permissions
 The Cloud Run service uses the default Compute Engine service account by default. Ensure this service account has the **BigQuery Data Viewer** and **BigQuery Job User** roles to access the datasets.
+
+Dashboard LInk: https://madrid-housing-app-442062627995.europe-west1.run.app/
