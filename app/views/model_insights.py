@@ -4,7 +4,7 @@ import pandas as pd
 import numpy as np
 
 def render_model_insights(client, bq_available):
-    st.title("🧠 Model Insights")
+    st.title("Model Insights 📊")
     st.markdown("Understanding how our AI values properties.")
     
     if not bq_available:
@@ -21,14 +21,43 @@ def render_model_insights(client, bq_available):
     """
     try:
         df_dist = client.query(query_dist).to_dataframe()
+        
         col1, col2 = st.columns(2)
+        
         with col1:
-            fig_price = px.histogram(df_dist, x='price', nbins=50, title="Price Distribution (Linear)", color_discrete_sequence=['green'])
+            # Price Distribution - Filtered < 4M € (matching notebook)
+            df_price_filtered = df_dist[df_dist['price'] <= 4_000_000]
+            median_price = df_price_filtered['price'].median()
+            mean_price = df_price_filtered['price'].mean()
+            
+            fig_price = px.histogram(df_price_filtered, x='price', nbins=100, 
+                                     title="Distribution of Property Prices (< 4M €)",
+                                     color_discrete_sequence=['green'])
+            fig_price.add_vline(x=median_price, line_dash="dash", line_color="red", 
+                               annotation_text=f"Median: {median_price:,.0f}€")
+            fig_price.add_vline(x=mean_price, line_dash="dash", line_color="blue",
+                               annotation_text=f"Mean: {mean_price:,.0f}€")
+            fig_price.update_layout(xaxis_title="Price (€)", yaxis_title="Count")
             st.plotly_chart(fig_price, use_container_width=True)
+            st.caption(f"Showing {len(df_price_filtered):,} properties ({len(df_price_filtered)/len(df_dist)*100:.1f}%)")
+            
         with col2:
-            fig_size = px.histogram(df_dist, x='size', nbins=50, title="Size Distribution (m²)", color_discrete_sequence=['orange'])
-            fig_size.update_xaxes(range=[0, 500])
+            # Size Distribution - Filtered to 99th percentile (matching notebook)
+            size_99 = df_dist['size'].quantile(0.99)
+            df_size_filtered = df_dist[df_dist['size'] <= size_99]
+            median_size = df_dist['size'].median()
+            mean_size = df_dist['size'].mean()
+            
+            fig_size = px.histogram(df_size_filtered, x='size', nbins=50, 
+                                    title="Distribution of Property Size (m²)",
+                                    color_discrete_sequence=['orange'])
+            fig_size.add_vline(x=median_size, line_dash="dash", line_color="red",
+                              annotation_text=f"Median: {median_size:.0f}m²")
+            fig_size.add_vline(x=mean_size, line_dash="dash", line_color="blue",
+                              annotation_text=f"Mean: {mean_size:.0f}m²")
+            fig_size.update_layout(xaxis_title="Size (m²)", yaxis_title="Count")
             st.plotly_chart(fig_size, use_container_width=True)
+            st.caption(f"99th percentile: {size_99:.0f} m²")
         
         # Price vs Size Scatter
         st.subheader("Price vs Size Correlation")
