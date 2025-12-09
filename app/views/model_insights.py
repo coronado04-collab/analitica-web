@@ -231,16 +231,65 @@ def render_model_insights(client, bq_available):
         "Boosted Tree (Regularized)": "boosted_tree_config_3_regularized"
     }
     
+    # Feature engineering query (must match notebook exactly for consistent evaluation)
+    MADRID_CENTER_LAT = 40.4168
+    MADRID_CENTER_LON = -3.7038
+    
+    base_features_query = f"""
+        SELECT
+            price,
+            size,
+            rooms,
+            bathrooms,
+            propertyType,
+            exterior,
+            hasLift,
+            floor,
+            district,
+            neighborhood,
+            municipality,
+            latitude,
+            longitude,
+            COALESCE(parkingSpace_hasParkingSpace, FALSE) AS hasParkingSpace,
+            COALESCE(hasPiscina, FALSE) AS hasPiscina,
+            COALESCE(hasCalefaccion, FALSE) AS hasCalefaccion,
+            COALESCE(hasAire, FALSE) AS hasAire,
+            COALESCE(Ocupada, FALSE) AS Ocupada,
+            COALESCE(NudaPropiedad, FALSE) AS NudaPropiedad,
+            SQRT(POW(latitude - {MADRID_CENTER_LAT}, 2) + POW(longitude - {MADRID_CENTER_LON}, 2)) AS distance_to_center,
+            SAFE_DIVIDE(rooms, size) * 100 AS rooms_per_100sqm,
+            SAFE_DIVIDE(bathrooms, size) * 100 AS bathrooms_per_100sqm,
+            POW(size, 2) / 10000 AS size_squared,
+            SAFE_DIVIDE(rooms, NULLIF(bathrooms, 0)) AS rooms_bathrooms_ratio,
+            size * SQRT(POW(latitude - {MADRID_CENTER_LAT}, 2) + POW(longitude - {MADRID_CENTER_LON}, 2)) AS size_distance_interaction,
+            (CASE WHEN exterior = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN hasLift = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN parkingSpace_hasParkingSpace = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN hasPiscina = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN hasCalefaccion = TRUE THEN 1 ELSE 0 END +
+             CASE WHEN hasAire = TRUE THEN 1 ELSE 0 END) AS amenities_score
+        FROM
+            `chromatic-hue-477018-u1.housing_prices.housing_joined`
+        WHERE
+            price IS NOT NULL 
+            AND size IS NOT NULL 
+            AND size > 0
+            AND latitude IS NOT NULL 
+            AND longitude IS NOT NULL
+    """
+    
     eval_results = []
     
     try:
         for model_name, model_id in models.items():
+            # Evaluate with feature-engineered data (matching notebook)
             query_eval = f"""
             SELECT 
                 mean_absolute_error, 
                 mean_squared_error, 
                 r2_score
-            FROM ML.EVALUATE(MODEL `chromatic-hue-477018-u1.housing_prices.{model_id}`)
+            FROM ML.EVALUATE(MODEL `chromatic-hue-477018-u1.housing_prices.{model_id}`,
+            ({base_features_query}))
             """
             try:
                 df_eval = client.query(query_eval).to_dataframe()
