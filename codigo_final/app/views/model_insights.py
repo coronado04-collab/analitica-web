@@ -68,6 +68,7 @@ def render_model_insights(client, bq_available):
         st.error(f"Error loading distribution data: {e}")
 
     # --- 1. Feature Importance ---
+    # Usamos ML.FEATURE_IMPORTANCE de BigQuery ML para extraer los pesos del modelo Boosted Tree.
     st.subheader("1. Global Feature Importance")
     st.markdown("Which variables have the most weight in the model's decisions?")
     
@@ -112,6 +113,7 @@ def render_model_insights(client, bq_available):
             pass
 
     # --- 2. Impact of Boolean Features on Price per sqm ---
+    # Análisis A/B: Precio promedio CON vs SIN cada característica (Piscina, Ascensor...)
     st.markdown("---")
     st.subheader("2. Impact of Boolean Features on Price per sqm")
     st.markdown("How do amenities like elevator, air conditioning, etc. influence the price per square meter?")
@@ -388,6 +390,7 @@ def render_model_insights(client, bq_available):
 
 
     # --- 5. Explainability Analysis for Top Opportunities ---
+    # Explicamos por qué el modelo predijo un score alto para una oportunidad específica.
     st.markdown("---")
     st.subheader("5. Explainability Analysis for Top 4 Opportunities")
     st.markdown("Understanding **why** the model predicts higher prices for specific properties using feature attributions.")

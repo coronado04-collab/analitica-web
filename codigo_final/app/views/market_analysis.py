@@ -7,6 +7,7 @@ def render_market_analysis(client, bq_available):
     
     if bq_available:
         # --- 1. Historical Trends ---
+        # Objetivo: Entender la evolución macroeconómica del mercado (2007-2024).
         st.subheader("1. Historical Price Trends (Ayuntamiento de Madrid + Comunidad de Madrid)")
         query_hist = """
         SELECT * FROM `chromatic-hue-477018-u1.housing_prices.housing_prices_historical`
@@ -15,6 +16,9 @@ def render_market_analysis(client, bq_available):
             df_hist = client.query(query_hist).to_dataframe()
             
             # Transform wide format to long format for Plotly
+            # Los datos vienen en formato "Wide" (una columna por año: precio_2020, precio_2021...).
+            # Plotly necesita formato "Long" (una fila por año) para poder animar o agrupar por color.
+            # Usamos pd.melt para "despivotar" la tabla.
             year_cols = [col for col in df_hist.columns if 'precio_m2_' in col]
             df_long = df_hist.melt(id_vars=['district'], value_vars=year_cols, 
                                    var_name='Year_Col', value_name='Price_m2')
@@ -22,6 +26,7 @@ def render_market_analysis(client, bq_available):
             df_long = df_long.sort_values('Year')
             
             # Add filter options
+            # Ofrecemos filtros predefinidos para facilitar la lectura del gráfico
             col_filter1, col_filter2 = st.columns(2)
             
             with col_filter1:
@@ -55,6 +60,8 @@ def render_market_analysis(client, bq_available):
             st.error(f"Error loading historical data: {e}")
 
         # --- 2. Neighborhood Analysis ---
+        # Hacemos el GROUP BY en BigQuery en lugar de traer los 18.000 registros a Python.
+        # Esto reduce el uso de memoria RAM del servidor de Streamlit y ahorra costes de red.
         st.markdown("---")
         st.subheader("2. Neighborhood Analysis")
         
